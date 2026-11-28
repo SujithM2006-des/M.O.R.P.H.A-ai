@@ -1195,16 +1195,34 @@ async function getKey(provider, say) {
       }
       await page.waitForTimeout(500)
     }
+    // Groq: with the name and expiration set, wait 30 seconds, then press Submit
+    // once. (Its Cloudflare check runs after that, and the confirm step after it.)
+    if (provider === 'groq') {
+      say('Groq: name set, pressing Submit in 30 seconds…')
+      await page.waitForTimeout(30_000)
+      const pressed = await page
+        .evaluate(() => {
+          const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && x.innerText.trim() === 'Submit')
+          if (b) b.click()
+          return Boolean(b)
+        })
+        .catch(() => false)
+      console.log(`[jarvis] Groq: Submit after 30 s: ${pressed ? 'pressed' : 'not found'}`)
+      await page.waitForTimeout(2500)
+    }
     // The dialog's confirm button (Gemini may also ask which project: a new one is fine).
     // Groq's dialog is not a role="dialog" box, so fall back to any visible button.
     for (const name of [/create api key in new project/i, /^\s*submit\s*$/i, /^\s*(create( key| api key)?|save)\s*$/i]) {
+      // Groq: Submit was pressed once above; the background "Create API Key" button
+      // must not be pressed again (it would open a second key form).
+      if (provider === 'groq') continue
       let btn = page.locator('[role="dialog"] button, [role="dialog"] [role="button"], .cdk-overlay-container button, form button').filter({ hasText: name }).filter({ visible: true })
       if (!(await btn.count())) btn = page.getByRole('button', { name }).filter({ visible: true })
       if (await btn.count()) {
         say(`Submitting the ${site.label} key…`)
         await btn.last().click().catch((err) => console.log(`[jarvis] ${site.label}: click on "${name}" failed: ${String(err.message).split('\n')[0]}`))
         await page.waitForTimeout(2500)
-      } else if (String(name).includes('submit') && (await page.evaluate(() => {
+      } else if (provider !== 'groq' && String(name).includes('submit') && (await page.evaluate(() => {
         // The page's own Submit button, by its exact text (Groq's dialog is not
         // found by role). Clicked once: a second click would make a second key.
         const b = [...document.querySelectorAll('button, [role="button"]')].find((x) => x.offsetParent && x.innerText.trim() === 'Submit')
