@@ -1224,8 +1224,8 @@ async function getKey(provider, say) {
     for (let i = 0; i < 80; i++) {
       const found = await keyOnPage(page, site.key)
       if (found) return found
-      if (i === 10) {
-        // Diagnostic: what is on the page, so the next fix can use real names.
+      if (i % 15 === 10) {
+        // Diagnostic: what is on the page every ~20 s, so real button names show.
         const dump = await page
           .evaluate(() =>
             [...document.querySelectorAll('button, [role="button"], input, textarea, [role="dialog"]')]
@@ -1239,7 +1239,9 @@ async function getKey(provider, say) {
       }
       // Not "Close" or "OK": the dialog's × is named Close, and clicking it during
       // the check cancels the key. The check finishes by itself.
-      const confirm = page.getByRole('button', { name: /^\s*(confirm|verify|continue|done|i have saved.*)\s*$/i }).filter({ visible: true })
+      // Any clear "go on" button. Never Create, Submit, Close or Cancel here: a
+      // second Create would make a second key.
+      const confirm = page.getByRole('button', { name: /^\s*(confirm|verify|continue|done|got it|ok|i have saved.*|copy( key| api key)?)\s*$/i }).filter({ visible: true })
       if (await confirm.count()) {
         await confirm.last().click().catch(() => {})
         await page.waitForTimeout(2000)
