@@ -1172,7 +1172,9 @@ async function getKey(provider, say) {
     // A name box, if it asks for one.
     // Only the dialog's own text box: a page-level search box also says "name",
     // and it was getting the key's name (the list search) instead.
-    const nameBox = page.getByRole('dialog').locator('input[type="text"], input:not([type])').filter({ visible: true })
+    // Groq's form is not a dialog element: find its box by its label instead.
+    let nameBox = page.getByRole('dialog').locator('input[type="text"], input:not([type])').filter({ visible: true })
+    if (!(await nameBox.count())) nameBox = page.getByLabel(/display name|^\s*name\s*$/i).filter({ visible: true })
     if (await nameBox.count()) await nameBox.first().fill('Morpha').catch(() => {})
     // OpenRouter also requires an expiration and a credit limit before Create
     // lights up: take "no limit" / "never" when offered, else the first choice.
@@ -1198,6 +1200,7 @@ async function getKey(provider, say) {
       let btn = page.locator('[role="dialog"] button, [role="dialog"] [role="button"], .cdk-overlay-container button, form button').filter({ hasText: name }).filter({ visible: true })
       if (!(await btn.count())) btn = page.getByRole('button', { name }).filter({ visible: true })
       if (await btn.count()) {
+        say(`Submitting the ${site.label} key…`)
         await btn.last().click().catch(() => {})
         await page.waitForTimeout(2500)
       }
