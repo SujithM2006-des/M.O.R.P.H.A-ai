@@ -2,7 +2,7 @@
  * Model usage: how much each AI has been used, for the Model Usage box.
  *
  * Every finished answer adds its tokens to today's line for the AI that gave
- * it (Claude, Gemini, Groq, OpenRouter or the offline model); a limit hit is
+ * it (Claude, Gemini, OpenRouter or the offline model); a limit hit is
  * counted too. Kept in ~/.jarvis/usage.json, 30 days, nothing else.
  *
  *   { "days": { "2026-11-14": { "claude": { "requests": 12, "input": 3400,

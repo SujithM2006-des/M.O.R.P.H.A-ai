@@ -63,7 +63,7 @@ const THEMES: { id: string; label: string; hue: number; swatch: string }[] = [
 ].map(([id, label, hue]) => ({ id: id as string, label: label as string, hue: hue as number, swatch: turned('#3fb6ff', hue as number) }))
 
 /** From the bridge's /accounts: connected or not (null: still checking), and sign-ins in progress. */
-type Accounts = Record<'gemini' | 'groq' | 'openrouter' | 'chatgpt', { connected: boolean | null }> & {
+type Accounts = Record<'gemini' | 'openrouter' | 'chatgpt', { connected: boolean | null }> & {
   /** Claude through Claude Code: optional, Jarvis works on the free AIs without it. */
   claude?: { connected: boolean; plan: string | null; expired: boolean; off?: boolean }
   running: boolean
@@ -71,9 +71,8 @@ type Accounts = Record<'gemini' | 'groq' | 'openrouter' | 'chatgpt', { connected
 }
 
 /** The AI accounts in setup: sign in once, JARVIS sets up the rest. `key`: it gets a key (can be disconnected). */
-const ACCOUNTS: { id: 'gemini' | 'groq' | 'openrouter' | 'chatgpt'; label: string; what: string; key: boolean }[] = [
+const ACCOUNTS: { id: 'gemini' | 'openrouter' | 'chatgpt'; label: string; what: string; key: boolean }[] = [
   { id: 'gemini', label: 'Gemini', what: 'Google — also AI videos in the Gemini app and Google Flow', key: true },
-  { id: 'groq', label: 'Groq', what: 'Free, very fast answers', key: true },
   { id: 'openrouter', label: 'OpenRouter', what: 'Free models from many makers', key: true },
   { id: 'chatgpt', label: 'ChatGPT', what: 'Pictures of your story characters (Disconnect to switch accounts)', key: true },
 ]
@@ -538,13 +537,13 @@ export function Setup() {
           <div className="su-field">
             <span>AI accounts</span>
             <small>
-              No Claude subscription needed: {who} thinks with Gemini, OpenRouter or Groq — all free — and uses Claude
+              No Claude subscription needed: {who} thinks with Gemini or OpenRouter — all free — and uses Claude
               too if you have it. Leave the model on Auto and it switches by itself when one is unavailable or at its
               limit. ChatGPT draws story characters. A window opens to sign in; {who} sets up the rest. Nothing to copy or
               paste.
             </small>
             {/* Nothing to think with yet: say so plainly, before the list. */}
-            {accounts && !accounts.claude?.connected && !accounts.gemini?.connected && !accounts.openrouter?.connected && !accounts.groq?.connected && (
+            {accounts && !accounts.claude?.connected && !accounts.gemini?.connected && !accounts.openrouter?.connected && (
               <p className="su-acc-need">
                 Sign in to at least one below — Gemini or OpenRouter is best (free, and they can use all of Morpha's tools).
               </p>

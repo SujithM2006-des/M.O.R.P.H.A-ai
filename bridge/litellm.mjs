@@ -1,5 +1,5 @@
 /**
- * LiteLLM: the translator that lets Gemini, Groq and OpenRouter drive
+ * LiteLLM: the translator that lets Gemini and OpenRouter drive
  * JARVIS's agent. The agent speaks Anthropic's Messages API; LiteLLM serves
  * that same API on 127.0.0.1:4000 and translates each request — tool calls
  * included — for the provider behind the model name ("jarvis-gemini" etc.).
@@ -99,26 +99,11 @@ async function resolveModels(keys) {
     }
     resolved.gemini ??= 'gemini-3.5-flash'
   }
-  if (keys.groq?.key && !keys.groq.model) {
-    try {
-      const r = await fetch('https://api.groq.com/openai/v1/models', {
-        headers: { authorization: `Bearer ${keys.groq.key}` },
-        signal: AbortSignal.timeout(8000),
-      })
-      const ids = ((await r.json()).data ?? [])
-        .map((m) => String(m.id))
-        .filter((id) => !/whisper|guard|tts|playai|embed|compound|vision|distil/i.test(id))
-      const pick = prefer(ids, [/llama-4.*maverick/i, /llama-3\.3-70b/i, /gpt-oss-120b/i, /llama.*70b/i, /qwen.*32b/i, /llama/i])
-      if (pick) resolved.groq = pick
-    } catch {
-      /* keep the last pick */
-    }
-  }
 }
 
 /**
  * Settings the Claude side sends that some providers refuse outright even
- * with drop_params on, because LiteLLM believes they are supported: Groq
+ * with drop_params on, because LiteLLM believes they are supported: one provider
  * answered every request with 400 "property 'prompt_cache_key' is
  * unsupported". Always dropped, for every provider.
  */
@@ -239,7 +224,7 @@ export function stopProxy() {
 export async function startProxy({ force = false } = {}) {
   stopProxy()
   if (!proxyInstalled()) {
-    console.log('[jarvis] LiteLLM not installed - Gemini/Groq/OpenRouter unavailable')
+    console.log('[jarvis] LiteLLM not installed - Gemini/OpenRouter unavailable')
     return false
   }
   await resolveModels(readKeys())
@@ -278,7 +263,7 @@ export async function startProxy({ force = false } = {}) {
     }
   }
   // Slow, not failed: the first start of the day (Python warming its caches)
-  // took longer than 30 s, and this used to give up for good — Gemini, Groq
+  // took longer than 30 s, and this used to give up for good — Gemini
   // and OpenRouter then showed "starting" until JARVIS was restarted, though
   // LiteLLM was answering a minute later. Keep checking while it runs.
   console.log('[jarvis] LiteLLM is slow to start - still waiting for it')

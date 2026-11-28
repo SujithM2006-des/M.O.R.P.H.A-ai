@@ -111,7 +111,7 @@ export async function checkBrain() {
 export const brainState = () => state
 
 // ---------------------------------------------------------------------------
-// Providers: which AI answers. Claude directly; Gemini, Groq and OpenRouter
+// Providers: which AI answers. Claude directly; Gemini and OpenRouter
 // through LiteLLM (bridge/litellm.mjs), which speaks the same API as Claude to
 // the agent and translates; the local model through Ollama.
 // ---------------------------------------------------------------------------
@@ -120,13 +120,12 @@ export const PROVIDERS = {
   claude: { label: 'Claude', needs: 'internet' },
   // All three have free keys, easy to get (sign in with Google, no card).
   // Models are retired often (gemini-2.5-flash already was, for new users), so:
-  // Gemini uses Google's always-current alias; Groq and OpenRouter pick a model
+  // Gemini uses Google's always-current alias; OpenRouter picks a model
   // when the translator starts (litellm.mjs resolveModels), from what the
   // provider offers that day. A "model" in keys.json overrides either way.
   // The newest "gemini-N-flash" the key offers (the -latest alias was slow,
   // measured), thinking kept minimal: 5 s instead of 30+ for a short reply.
   gemini: { label: 'Gemini', needs: 'key', model: 'auto', prefix: 'gemini/' },
-  groq: { label: 'Groq', needs: 'key', model: 'auto', prefix: 'groq/' },
   // Free (":free") models only: paid ones fail on a free account.
   openrouter: { label: 'OpenRouter', needs: 'key', model: 'auto', prefix: 'openrouter/' },
   local: { label: 'Local', needs: 'ollama' },
@@ -134,11 +133,9 @@ export const PROVIDERS = {
 /**
  * Best first: the order Auto tries them in. After Claude, the ones that can
  * use every tool: OpenRouter (free Nemotron) answered with a tool in 4.5 s,
- * Gemini in 38 s while Google's free tier was busy. Groq last before the
- * local model: its free plan fits about one question a minute, so it runs
- * light (a few tools only; see LIGHT_SERVERS in server.mjs).
+ * Gemini in 38 s while Google's free tier was busy. Local last: the offline model.
  */
-export const ORDER = ['claude', 'openrouter', 'gemini', 'groq', 'local']
+export const ORDER = ['claude', 'openrouter', 'gemini', 'local']
 
 const KEYS_FILE = join(homedir(), '.jarvis', 'keys.json')
 const CHOICE_FILE = join(homedir(), '.jarvis', 'brain-choice')
@@ -272,7 +269,7 @@ export function setProxyCheck(fn) {
 
 /**
  * Is Claude signed in on this PC (a Claude subscription through Claude Code,
- * or an API key)? Jarvis works without it — Gemini, OpenRouter and Groq are
+ * or an API key)? Jarvis works without it — Gemini and OpenRouter are
  * free, and the local model needs no account — so when it isn't, Auto skips
  * Claude instead of sending every question to a login that isn't there.
  *
@@ -311,7 +308,7 @@ export function claudeLogin() {
 export function unavailable(id) {
   const p = PROVIDERS[id]
   if (!p) return 'unknown'
-  // Short: shown after the name in the model menu ("Groq · resting"), and a
+  // Short: shown after the name in the model menu ("OpenRouter · resting"), and a
   // long reason was cut off there.
   if (p.needs === 'ollama') return state.model ? '' : 'not installed'
   if (!state.online) return 'offline'
@@ -537,25 +534,6 @@ export async function quickCommand(said, run) {
 }
 
 /** The brief for the local model: short, because every word costs it time. */
-/**
- * For a provider with a small request budget (Groq's free plan: 8,000 tokens
- * a minute, all of it on one request). The full instructions and every tool
- * are several times that, and Groq refused each request outright ("Request
- * too large"), so it never answered anything.
- */
-export const LIGHT_PROMPT = `You are running on a fast, light model right now (the user chose it, or the
-main one is at its limit), with only a few tools, so:
-- Answer briefly and clearly; a short spoken answer unless the request is
-  marked [Chat], where a written answer in markdown is fine.
-- Tools here: reminders and the calendar, memory, the time, and the news.
-- For anything these can't do (opening apps or files, web search, WhatsApp,
-  email, making videos or pictures, the browser), say in one sentence that it
-  needs the main model and that they can switch to Claude or Auto beside the
-  text box.
-- Never invent a tool result. If a tool fails, say so plainly.
-
-`
-
 export const OFFLINE_PROMPT = `You are offline right now, running on a small local model on this PC, so:
 - Answer in one or two short spoken sentences. No lists, no markdown.
 - Use a tool only when the request needs one: opening apps or folders, files,

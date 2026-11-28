@@ -5,7 +5,7 @@
  * from Google News' RSS feeds — top stories, world, India, business,
  * technology, science, health, sports, entertainment — and stored on this PC
  * (~/.jarvis/news/<date>.json, kept 30 days). So JARVIS knows what is going
- * on with any brain — Claude, Gemini, Groq, OpenRouter or the local model —
+ * on with any brain — Claude, Gemini, OpenRouter or the local model —
  * and even offline, as of the last update.
  *
  * Today's top headlines also ride along in the system prompt (a few per

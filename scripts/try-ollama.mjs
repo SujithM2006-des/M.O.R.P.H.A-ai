@@ -1,6 +1,6 @@
 ﻿// One-off check of a provider through LiteLLM with a real tool:
 //   JARVIS_LITELLM_PORT=4001 node scripts/try-ollama.mjs gemini "which apps are open"
-// (provider: gemini, groq, openrouter, or local-test for the Ollama model)
+// (provider: gemini, openrouter, or local-test for the Ollama model)
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import { checkBrain, proxyModel } from '../bridge/brain.mjs'
 import { PROXY_URL, proxyKey, startProxy, stopProxy } from '../bridge/litellm.mjs'

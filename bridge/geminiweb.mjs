@@ -1008,7 +1008,7 @@ export async function openChatgptLogin() {
 // ============================================================== API keys, set up for the user
 //
 // Setup's "Sign in with Google": instead of making and pasting API keys, the
-// user signs in (Google, or "Continue with Google" on Groq / OpenRouter) in
+// user signs in (Google, or "Continue with Google" on OpenRouter) in
 // JARVIS's window and JARVIS gets the key himself — an existing one is copied
 // (a key in a project called "jarvis" first), or a new one named "Jarvis" is
 // created. The key is read from the page (or the clipboard, which the window
@@ -1023,13 +1023,6 @@ const KEY_SITES = {
     // The site itself, not just its name somewhere in the address (Google's
     // account chooser carries it as where to continue to).
     signedIn: (u) => hostOf(u) === 'aistudio.google.com',
-  },
-  groq: {
-    label: 'Groq',
-    url: 'https://console.groq.com/keys',
-    origin: 'https://console.groq.com',
-    key: /\bgsk_[0-9A-Za-z]{30,}/,
-    signedIn: (u) => hostOf(u) === 'console.groq.com' && /^\/keys/.test(pathOf(u)),
   },
   openrouter: {
     label: 'OpenRouter',
@@ -1076,7 +1069,7 @@ const visibleButton = (page, name) =>
     .filter({ visible: true })
 
 /**
- * Get an API key for `provider` ('gemini' | 'groq' | 'openrouter') through the
+ * Get an API key for `provider` ('gemini' | 'openrouter') through the
  * user's own account in JARVIS's window. `say(text)` reports progress.
  * Waits up to 5 minutes for a sign-in. Returns the key.
  */
@@ -1107,10 +1100,8 @@ async function getKey(provider, say) {
 
     // Sign in: "Continue with Google" is pressed for them; they pick the account.
     //
-    // Never navigate away while a sign-in is finishing. Groq comes back from
-    // Google to its own /authenticate page, which completes the login; this
-    // loop used to jump to the keys page 2.5 s later, cutting it off, so Groq
-    // showed its sign-in page again — and again ("keeps redirecting to sign in").
+    // Never navigate away while a sign-in is finishing: some sites come back from
+    // Google to their own /authenticate page, which completes the login.
     const AUTHING = /accounts\.google\.com|sign-?in|sign-?up|log-?in|auth|callback|oauth|sso|stytch|token|verify|magic/i
     const signInPrompt = () => visibleButton(page, /continue with google|^\s*(sign|log) ?in\s*$/i)
     let presses = 0
@@ -1172,7 +1163,7 @@ async function getKey(provider, say) {
     // A name box, if it asks for one.
     // Only the dialog's own text box: a page-level search box also says "name",
     // and it was getting the key's name (the list search) instead.
-    // Groq's form is not a dialog element: find its box by its label instead.
+    // Some forms are not dialog elements: find the name box by its label instead.
     let nameBox = page.getByRole('dialog').locator('input[type="text"], input:not([type])').filter({ visible: true })
     if (!(await nameBox.count())) nameBox = page.getByLabel(/display name|^\s*name\s*$/i).filter({ visible: true })
     if (!(await nameBox.count())) nameBox = page.locator('input[placeholder*="API Key" i], input[placeholder*="e.g." i]').filter({ visible: true })
@@ -1195,36 +1186,18 @@ async function getKey(provider, say) {
       }
       await page.waitForTimeout(500)
     }
-    // Groq: with the name and expiration set, wait 30 seconds, then press Submit
-    // once. (Its Cloudflare check runs after that, and the confirm step after it.)
-    if (provider === 'groq') {
-      say('Groq: name set, pressing Submit in 30 seconds…')
-      await page.waitForTimeout(30_000)
-      const pressed = await page
-        .evaluate(() => {
-          const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && x.innerText.trim() === 'Submit')
-          if (b) b.click()
-          return Boolean(b)
-        })
-        .catch(() => false)
-      console.log(`[jarvis] Groq: Submit after 30 s: ${pressed ? 'pressed' : 'not found'}`)
-      await page.waitForTimeout(2500)
-    }
     // The dialog's confirm button (Gemini may also ask which project: a new one is fine).
-    // Groq's dialog is not a role="dialog" box, so fall back to any visible button.
+    // Some dialogs are not role="dialog" boxes, so fall back to any visible button.
     for (const name of [/create api key in new project/i, /^\s*submit\s*$/i, /^\s*(create( key| api key)?|save)\s*$/i]) {
-      // Groq: Submit was pressed once above; the background "Create API Key" button
-      // must not be pressed again (it would open a second key form).
-      if (provider === 'groq') continue
       let btn = page.locator('[role="dialog"] button, [role="dialog"] [role="button"], .cdk-overlay-container button, form button').filter({ hasText: name }).filter({ visible: true })
       if (!(await btn.count())) btn = page.getByRole('button', { name }).filter({ visible: true })
       if (await btn.count()) {
         say(`Submitting the ${site.label} key…`)
         await btn.last().click().catch((err) => console.log(`[jarvis] ${site.label}: click on "${name}" failed: ${String(err.message).split('\n')[0]}`))
         await page.waitForTimeout(2500)
-      } else if (provider !== 'groq' && String(name).includes('submit') && (await page.evaluate(() => {
-        // The page's own Submit button, by its exact text (Groq's dialog is not
-        // found by role). Clicked once: a second click would make a second key.
+      } else if (String(name).includes('submit') && (await page.evaluate(() => {
+        // The page's own Submit button, by its exact text (a dialog that is not
+        // a role="dialog" box). Clicked once: a second click would make a second key.
         const b = [...document.querySelectorAll('button, [role="button"]')].find((x) => x.offsetParent && x.innerText.trim() === 'Submit')
         if (b) b.click()
         return Boolean(b)
@@ -1237,7 +1210,7 @@ async function getKey(provider, say) {
       }
     }
     // The key is shown once: read it from the page, or copy it.
-    // Groq (and others) verify first: the Confirm button only comes after a while.
+    // Some sites verify first: the Confirm button only comes after a while.
     // Wait for it, click it, then read the key. Up to about two minutes.
     for (let i = 0; i < 80; i++) {
       const found = await keyOnPage(page, site.key)

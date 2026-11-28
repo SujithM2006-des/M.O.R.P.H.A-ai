@@ -7,8 +7,6 @@
  *               answers, and the agent's usage query when a session is open.
  *   OpenRouter  free-model requests today out of the daily allowance, and
  *               credit used, from its key endpoint.
- *   Groq        requests left today and tokens left this minute, from the
- *               limit headers on one 1-token request (at most every 10 min).
  *   Gemini      Google publishes no usage for free keys: only whether it has
  *               hit its limit (resting) — said so plainly.
  *   Local       runs on this PC: no limit.
@@ -78,7 +76,7 @@ async function refreshClaude(liveQuery) {
   }
 }
 
-// ---------------------------------------------------------------- OpenRouter, Groq
+// ---------------------------------------------------------------- OpenRouter
 
 const cache = {}
 async function cached(id, ttlMs, fn) {
@@ -109,40 +107,6 @@ async function openrouter(key) {
   return { meters, note: d.is_free_tier ? 'Free tier' : null }
 }
 
-async function groq(key) {
-  // The model Jarvis uses there (limits are per model); before it is picked,
-  // the first chat model Groq lists.
-  let model = resolvedModel('groq')
-  if (!model) {
-    const r = await fetch('https://api.groq.com/openai/v1/models', { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(8000) })
-    model = ((await r.json()).data ?? []).map((m) => String(m.id)).find((id) => !/whisper|guard|tts|playai|embed|compound|vision|distil/i.test(id))
-    if (!model) throw new Error('no model')
-  }
-  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
-    signal: AbortSignal.timeout(10000),
-  })
-  const h = (n) => r.headers.get(n)
-  const lim = Number(h('x-ratelimit-limit-requests'))
-  const left = Number(h('x-ratelimit-remaining-requests'))
-  const tlim = Number(h('x-ratelimit-limit-tokens'))
-  const tleft = Number(h('x-ratelimit-remaining-tokens'))
-  const meters = []
-  // No reset time: Groq's daily allowance refills gradually (its header is
-  // when the next single request comes back), and this reading is cached for
-  // ten minutes, so the time shown was soon in the past ("Resets at 11:48 AM"
-  // at 11:53).
-  if (lim) meters.push({ label: 'Requests today', pct: pct(((lim - left) / lim) * 100), detail: `${lim - left} of ${lim}` })
-  // Read once every ten minutes (each reading costs one of the day's
-  // requests), so it says when: "this minute" read as live, and never moved.
-  const at = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-  if (tlim) meters.push({ label: 'Tokens per minute', pct: pct(((tlim - tleft) / tlim) * 100), detail: `${tlim - tleft} of ${tlim} · checked ${at}` })
-  if (!meters.length) throw new Error(r.ok ? 'no limit headers' : `HTTP ${r.status}`)
-  return { meters, note: model }
-}
-
 function nextUtcMidnight() {
   const d = new Date()
   return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1)).toISOString()
@@ -168,7 +132,6 @@ export async function providerLimits(liveQuery) {
   }
   const jobs = []
   if (keys.openrouter?.key) jobs.push(cached('openrouter', 60_000, () => openrouter(keys.openrouter.key)).then((v) => (out.openrouter = v)))
-  if (keys.groq?.key) jobs.push(cached('groq', 10 * 60_000, () => groq(keys.groq.key)).then((v) => (out.groq = v)))
   await Promise.all(jobs)
   if (keys.gemini?.key) out.gemini = { meters: [], note: 'Google shares no usage figures for free keys' }
   out.local = { meters: [], note: 'Runs on this PC: no limit' }

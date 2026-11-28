@@ -38,6 +38,6 @@ Documents and media
   youtube-transcript-api .......... MIT
   ffmpeg .......................... LGPL / GPL (installed separately)
 
-Online services (Google Gemini and Flow, OpenRouter, Groq, Anthropic Claude,
+Online services (Google Gemini and Flow, OpenRouter, Anthropic Claude,
 ChatGPT, WhatsApp) are used through the user's own accounts and are subject to
 their own terms of service.

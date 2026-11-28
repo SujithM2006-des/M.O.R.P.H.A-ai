@@ -37,7 +37,7 @@ import { naturalSay, naturalVoices, warmNaturalVoices } from './voices.mjs'
 
 // Ready before the first sentence: the helper starts and the list is fetched.
 warmNaturalVoices()
-import { claudeLogin, claudeOff, setClaudeOff, readChoice, whyNot, LIGHT_PROMPT, OFFLINE_PROMPT, PROVIDERS, brainMode, brainState, brainsInfo, checkBrain, currentBrain, localEnv, markExhausted, maskedKeys, proxyModel, quickAnswer, quickCommand, saveChoice, saveKeys, setProxyCheck, isLocalBrain } from './brain.mjs'
+import { claudeLogin, claudeOff, setClaudeOff, readChoice, whyNot, OFFLINE_PROMPT, PROVIDERS, brainMode, brainState, brainsInfo, checkBrain, currentBrain, localEnv, markExhausted, maskedKeys, proxyModel, quickAnswer, quickCommand, saveChoice, saveKeys, setProxyCheck, isLocalBrain } from './brain.mjs'
 import { PROXY_URL, proxyIsUp, proxyKey, startProxy } from './litellm.mjs'
 import { newsPrompt, newsServer, startNews } from './news.mjs'
 import { PROMPT_CREATOR, creatorServer } from './creator.mjs'
@@ -55,7 +55,6 @@ const liveClaude = new Set()
 /** A quick call that only succeeds with a working key. */
 const KEY_CHECKS = {
   gemini: (k) => fetch('https://generativelanguage.googleapis.com/v1beta/models?pageSize=1', { headers: { 'x-goog-api-key': k }, signal: AbortSignal.timeout(15000) }),
-  groq: (k) => fetch('https://api.groq.com/openai/v1/models', { headers: { authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(15000) }),
   openrouter: (k) => fetch('https://openrouter.ai/api/v1/key', { headers: { authorization: `Bearer ${k}` }, signal: AbortSignal.timeout(15000) }),
 }
 
@@ -1531,7 +1530,7 @@ const handleRequest = async (req, res) => {
   // POST starts it in the background; GET reports how each one is going.
   if (req.method === 'POST' && req.url === '/keys/auto') {
     const body = await readJson(req)
-    const wanted = (Array.isArray(body.providers) ? body.providers : ['gemini', 'groq', 'openrouter']).filter((p) => KEY_CHECKS[p] || p === 'chatgpt')
+    const wanted = (Array.isArray(body.providers) ? body.providers : ['gemini', 'openrouter']).filter((p) => KEY_CHECKS[p] || p === 'chatgpt')
     if (!keyJobs.running) void runKeyJobs(wanted)
     res.writeHead(202, { ...cors, 'content-type': 'application/json; charset=utf-8' })
     return res.end(JSON.stringify(keyJobs))
@@ -1610,7 +1609,6 @@ const handleRequest = async (req, res) => {
         // Optional: Jarvis works on the free AIs without it.
         claude: { connected: claudeLogin().signedIn, plan: claudeLogin().plan ?? null, expired: Boolean(claudeLogin().expired), off: claudeOff() },
         gemini: { connected: Boolean(k.gemini) },
-        groq: { connected: Boolean(k.groq) },
         openrouter: { connected: Boolean(k.openrouter) },
         chatgpt: { connected: chatgptConnected },
         running: keyJobs.running,
@@ -2212,7 +2210,7 @@ await new Promise((resolve) => server.listen(PORT, HOST, resolve))
 // This bridge owns the port: now, and only now, its key is the one to use.
 publishToken()
 ownsPort = true
-// The brain: which AI answers. Claude when the internet is up; Gemini, Groq
+// The brain: which AI answers. Claude when the internet is up; Gemini
 // or OpenRouter (through LiteLLM) when chosen in the dropdown or when Claude's
 // limit is reached; the local Ollama model offline. Checked now and every 6 s;
 // when it changes, each window is dropped so it reconnects (at once, quietly)
@@ -2334,7 +2332,7 @@ async function checkup() {
     add('Wake word listener', probe.listeners > 0, probe.listeners > 0 ? 'Running' : 'Not running — restart the app (it starts with it)')
   }
   const k = maskedKeys()
-  const free = ['gemini', 'openrouter', 'groq'].filter((p) => k[p])
+  const free = ['gemini', 'openrouter'].filter((p) => k[p])
   add('Free AI accounts', free.length > 0, free.length ? free.map((p) => PROVIDERS[p]?.label ?? p).join(', ') : 'None — sign in to Gemini or OpenRouter in Setup')
   const bad = items.filter((i) => !i.ok)
   const summary = bad.length
@@ -2511,19 +2509,13 @@ setInterval(async () => {
   )
 }, 6_000).unref() // every 6 s: offline voice needs the switch made quickly
 
-/**
- * The tool servers a light (small-budget) model gets. Measured on Groq: with
- * the PC tools too, one request was 5,198 tokens, and a question takes about
- * two, over the 8,000 a minute; without them it fits.
- */
-const LIGHT_SERVERS = ['jarvis_assistant', 'jarvis_news']
 
 /**
  * Free AIs have per-minute token limits, so they cannot carry every tool at once.
  * Each question turns on only the tool groups its words call for; the display and
  * reminders stay on. Claude keeps every group on (no routing for it).
  */
-const FREE_ROUTED = new Set(['gemini', 'openrouter', 'groq'])
+const FREE_ROUTED = new Set(['gemini', 'openrouter'])
 const ALWAYS_ON = ['jarvis', 'jarvis_assistant']
 const ROUTES = [
   ['jarvis_pc', /\b(pc|computer|laptop|battery|cpu|memory|ram|disk|storage|wi-?fi|uptime|volume|screen|apps?|open|close|launch|folders?|files?|clipboard|zip|powershell|process(es)?|status|temperature|system|speed)\b/i],
@@ -2569,7 +2561,7 @@ function withBrain(o) {
     delete local.effort
     return local
   }
-  // Gemini, Groq, OpenRouter: the same agent and tools, through LiteLLM.
+  // Gemini and OpenRouter: the same agent and tools, through LiteLLM.
   const viaProxy = {
     ...o,
     env: {
@@ -2588,16 +2580,6 @@ function withBrain(o) {
     thinking: { type: 'disabled' },
   }
   delete viaProxy.effort
-  // Groq's free plan takes at most 8,000 tokens a minute, so one request must
-  // fit in that: short instructions and only the few on-PC tools, as offline.
-  if (id === 'groq') {
-    // A retry spends the same minute's budget again: no retries.
-    viaProxy.env.CLAUDE_CODE_MAX_RETRIES = '0'
-    viaProxy.tools = []
-    viaProxy.maxTurns = 8
-    // Every tool group is there; routeTools turns on only the ones a question needs.
-    viaProxy.systemPrompt = identityPrompt() + memoryPrompt()
-  }
   return viaProxy
 }
 
@@ -2632,8 +2614,7 @@ function claudeAuthFailed(msg) {
 /**
  * How long to rest a provider after a refusal: what it said ("try again in
  * 15s"), one minute for a per-minute limit, ten for an error, else half an
- * hour (a daily or plan limit). Groq's per-minute limit used to cost it 30
- * minutes after a single question.
+ * hour (a daily or plan limit).
  */
 function restMinutes(msg, limit) {
   const text = [msg.result, ...(Array.isArray(msg.errors) ? msg.errors : [msg.errors])].filter(Boolean).join(' ')

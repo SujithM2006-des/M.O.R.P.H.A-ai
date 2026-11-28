@@ -10,7 +10,7 @@ your mail and calendar, and answering like the JARVIS from the films.
 
 The face is a web page (React + Vite + Three.js) in its own Chrome window. The
 brain runs through the Claude Agent SDK, and **no Claude subscription is
-needed**: sign in to Gemini, OpenRouter or Groq in setup (free, with your Google
+needed**: sign in to Gemini or OpenRouter in setup (free, with your Google
 account — no key to copy) and Morpha thinks with those. If you do have a Claude
 plan, sign in once in Claude Code and Morpha uses Claude first, switching to the
 free AIs by himself when Claude is at its limit or signed out. With no internet,
@@ -71,7 +71,7 @@ through your Claude account.
 
 - **Windows 10 or 11**
 - **An AI to think with — any one of these, free or paid:**
-  - **Free:** a Gemini, Groq or OpenRouter key (each has a free plan; sign in with
+  - **Free:** a Gemini or OpenRouter key (each has a free plan; sign in with
     Google, no card). Set one up in Setup.
   - **Free, offline:** a local model through Ollama, no account at all.
   - **Paid, optional:** a Claude subscription, signed in through Claude Code. Morpha

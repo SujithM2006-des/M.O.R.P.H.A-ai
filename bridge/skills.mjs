@@ -1,5 +1,5 @@
 /**
- * General skills, for every brain (Claude, Gemini, Groq, OpenRouter, local):
+ * General skills, for every brain (Claude, Gemini, OpenRouter, local):
  *
  *   web_search          search the web (DuckDuckGo) — Claude's own WebSearch
  *                       does not work through the other brains

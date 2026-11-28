@@ -1052,7 +1052,7 @@ function resets(at?: string | null): string | null {
 /**
  * Model usage, like the Claude app's usage page: for every connected AI, how
  * much of each limit is used (Claude's 5-hour and weekly windows; OpenRouter's
- * and Groq's daily requests), when it resets, and the tokens Jarvis used on it
+ * daily requests), when it resets, and the tokens Jarvis used on it
  * today or this week. NOW = answering; RESTING = hit its limit, Auto moved on.
  */
 function ModelUsage({ i }: { i: number }) {
@@ -1324,7 +1324,7 @@ function BrainPick() {
             {o.label}
             {o.unavailable && !narrow ? ` · ${o.unavailable}` : ''}
             {/* Picked but not ready: say who is really answering. It used to
-                show only "Groq" while Claude answered, unannounced. */}
+                show only "OpenRouter" while Claude answered, unannounced. */}
             {fellBack && o.id === b.choice && !narrow ? ` → ${b.activeLabel}` : ''}
           </option>
         ))}
