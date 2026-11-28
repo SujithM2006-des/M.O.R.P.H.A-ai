@@ -1175,6 +1175,7 @@ async function getKey(provider, say) {
     // Groq's form is not a dialog element: find its box by its label instead.
     let nameBox = page.getByRole('dialog').locator('input[type="text"], input:not([type])').filter({ visible: true })
     if (!(await nameBox.count())) nameBox = page.getByLabel(/display name|^\s*name\s*$/i).filter({ visible: true })
+    if (!(await nameBox.count())) nameBox = page.locator('input[placeholder*="API Key" i], input[placeholder*="e.g." i]').filter({ visible: true })
     if (await nameBox.count()) await nameBox.first().fill('Morpha').catch(() => {})
     // OpenRouter also requires an expiration and a credit limit before Create
     // lights up: take "no limit" / "never" when offered, else the first choice.
@@ -1236,7 +1237,9 @@ async function getKey(provider, say) {
           .catch(() => 'could not read the page')
         console.log(`[jarvis] ${site.label} page now: ${dump}`)
       }
-      const confirm = page.getByRole('button', { name: /^\s*(confirm|verify|continue|done|ok|close|i have saved.*)\s*$/i }).filter({ visible: true })
+      // Not "Close" or "OK": the dialog's × is named Close, and clicking it during
+      // the check cancels the key. The check finishes by itself.
+      const confirm = page.getByRole('button', { name: /^\s*(confirm|verify|continue|done|i have saved.*)\s*$/i }).filter({ visible: true })
       if (await confirm.count()) {
         await confirm.last().click().catch(() => {})
         await page.waitForTimeout(2000)
