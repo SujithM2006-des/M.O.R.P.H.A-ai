@@ -2515,6 +2515,30 @@ setInterval(async () => {
  * two, over the 8,000 a minute; without them it fits.
  */
 const LIGHT_SERVERS = ['jarvis_assistant', 'jarvis_news']
+
+/**
+ * Free AIs have per-minute token limits, so they cannot carry every tool at once.
+ * Each question turns on only the tool groups its words call for; the display and
+ * reminders stay on. Claude keeps every group on (no routing for it).
+ */
+const FREE_ROUTED = new Set(['gemini', 'openrouter', 'groq'])
+const ALWAYS_ON = ['jarvis', 'jarvis_assistant']
+const ROUTES = [
+  ['jarvis_pc', /\b(pc|computer|laptop|battery|cpu|memory|ram|disk|storage|wi-?fi|uptime|volume|screen|apps?|open|close|launch|folders?|files?|clipboard|zip|powershell|process(es)?|status|temperature|system|speed)\b/i],
+  ['jarvis_whatsapp', /whats\s?app|messages?|chats?|reply|send/i],
+  ['jarvis_chrome', /browser|chrome|websites?|web ?pages?|tabs?|click|urls?|sites?\b/i],
+  ['jarvis_skills', /search|google|look ?up|latest|prices?|who is|what is|find out|\bweb\b|pdf|word|excel|powerpoint|python/i],
+  ['jarvis_news', /news|headlines/i],
+  ['jarvis_creator', /images?|pictures?|photos?|videos?|reels?|voice ?overs?|generate|draw/i],
+  ['jarvis_extras', /\bocr\b|qr|youtube|routes?|currency|dictionary|routines?|tidy|translate/i],
+  ['jarvis_social', /instagram|tiktok|youtube|facebook|links?/i],
+  ['jarvis_custom', /colou?r|theme|look|voice/i],
+  ['jarvis_eyes', /camera|see me|what do you see|look at/i],
+]
+/** The tool groups one question needs (besides the always-on ones). */
+export function serversFor(text) {
+  return new Set(ROUTES.filter(([, re]) => re.test(text)).map(([name]) => name))
+}
 /** The session's options for the brain in use. */
 function withBrain(o) {
   const id = currentBrain()
@@ -2569,8 +2593,8 @@ function withBrain(o) {
     viaProxy.env.CLAUDE_CODE_MAX_RETRIES = '0'
     viaProxy.tools = []
     viaProxy.maxTurns = 8
-    viaProxy.mcpServers = Object.fromEntries(Object.entries(o.mcpServers).filter(([k]) => LIGHT_SERVERS.includes(k)))
-    viaProxy.systemPrompt = identityPrompt() + LIGHT_PROMPT + memoryPrompt()
+    // Every tool group is there; routeTools turns on only the ones a question needs.
+    viaProxy.systemPrompt = identityPrompt() + memoryPrompt()
   }
   return viaProxy
 }
@@ -2836,6 +2860,7 @@ wss.on('connection', (socket) => {
             tools: exchange.tools,
           })
         }
+        await routeTools(text)
         exchange = {
           reply: '',
           user: /^I've circled something on my screen/.test(text) ? '(Circle to Search on a screen region)' : tidyAttached(text),
@@ -3121,7 +3146,20 @@ wss.on('connection', (socket) => {
               }
         },
     }
+    // Free AIs: before each question, turn on the tool groups it needs and off the
+    // rest (see ROUTES). The session is known once it starts, below.
+    let liveSession = null
+    const routeTools = async (text) => {
+      if (!liveSession || !FREE_ROUTED.has(sessionBrain)) return
+      const wanted = serversFor(text)
+      for (const name of Object.keys(sessionOptions.mcpServers ?? {})) {
+        if (ALWAYS_ON.includes(name)) continue
+        await liveSession.toggleMcpServer(name, wanted.has(name)).catch(() => {})
+      }
+      console.log(`[jarvis] tools for this question: ${[...wanted].join(', ') || 'the always-on ones'}`)
+    }
     const session = query({ prompt: userMessages(), options: withBrain(sessionOptions) })
+    liveSession = session
     if (sessionBrain === 'claude') liveClaude.add(session)
 
     // Pump the session's output stream to the browser for as long as it lives.
