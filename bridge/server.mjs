@@ -2844,6 +2844,7 @@ wss.on('connection', (socket) => {
           })
         }
         await routeTools(text)
+        askedAt = Date.now()
         exchange = {
           reply: '',
           user: /^I've circled something on my screen/.test(text) ? '(Circle to Search on a screen region)' : tidyAttached(text),
@@ -3132,6 +3133,9 @@ wss.on('connection', (socket) => {
     // Free AIs: before each question, turn on the tool groups it needs and off the
     // rest (see ROUTES). The session is known once it starts, below.
     let liveSession = null
+    // When the current question went out, cleared by any reply. A free AI that
+    // says nothing for a minute is given up on (see the watchdog below).
+    let askedAt = 0
     const routeTools = async (text) => {
       if (!liveSession || !FREE_ROUTED.has(sessionBrain)) return
       const wanted = serversFor(text)
@@ -3143,12 +3147,28 @@ wss.on('connection', (socket) => {
     }
     const session = query({ prompt: userMessages(), options: withBrain(sessionOptions) })
     liveSession = session
+    const watchdog = setInterval(() => {
+      if (!askedAt || !FREE_ROUTED.has(sessionBrain) || Date.now() - askedAt < 60_000) return
+      askedAt = 0
+      const from = PROVIDERS[sessionBrain]?.label ?? sessionBrain
+      markExhausted(sessionBrain, 1)
+      const next = currentBrain()
+      console.log(`[jarvis] ${from} gave no answer for a minute: stopped waiting and resting it`)
+      session.interrupt().catch(() => {})
+      sendTurn({
+        type: 'done',
+        text: `${from} didn't answer for a minute, so I stopped waiting. ` +
+          (next && next !== sessionBrain ? `I'm switching to ${PROVIDERS[next].label}. Ask again.` : 'No other model is available right now.'),
+      })
+      if (next && next !== sessionBrain) setTimeout(() => switchBrains(null), 300)
+    }, 5000)
     if (sessionBrain === 'claude') liveClaude.add(session)
 
     // Pump the session's output stream to the browser for as long as it lives.
     ;(async () => {
       try {
         for await (const msg of session) {
+          askedAt = 0
           if (process.env.JARVIS_DEBUG === '1') {
             console.log(
               '[msg]',
