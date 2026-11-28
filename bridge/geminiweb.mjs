@@ -1201,8 +1201,10 @@ async function getKey(provider, say) {
       if (!(await btn.count())) btn = page.getByRole('button', { name }).filter({ visible: true })
       if (await btn.count()) {
         say(`Submitting the ${site.label} key…`)
-        await btn.last().click().catch(() => {})
+        await btn.last().click().catch((err) => console.log(`[jarvis] ${site.label}: click on "${name}" failed: ${String(err.message).split('\n')[0]}`))
         await page.waitForTimeout(2500)
+      } else {
+        console.log(`[jarvis] ${site.label}: no visible button matched ${name}`)
       }
     }
     // The key is shown once: read it from the page, or copy it.
@@ -1211,6 +1213,19 @@ async function getKey(provider, say) {
     for (let i = 0; i < 80; i++) {
       const found = await keyOnPage(page, site.key)
       if (found) return found
+      if (i === 10) {
+        // Diagnostic: what is on the page, so the next fix can use real names.
+        const dump = await page
+          .evaluate(() =>
+            [...document.querySelectorAll('button, [role="button"], input, textarea, [role="dialog"]')]
+              .filter((e) => e.offsetParent)
+              .slice(0, 40)
+              .map((e) => `${e.tagName.toLowerCase()}${e.getAttribute('role') ? '[' + e.getAttribute('role') + ']' : ''}:${(e.innerText || e.value || e.placeholder || e.getAttribute('aria-label') || '').trim().slice(0, 40)}`)
+              .join(' | '),
+          )
+          .catch(() => 'could not read the page')
+        console.log(`[jarvis] ${site.label} page now: ${dump}`)
+      }
       const confirm = page.getByRole('button', { name: /^\s*(confirm|verify|continue|done)\s*$/i }).filter({ visible: true })
       if (await confirm.count()) {
         await confirm.last().click().catch(() => {})
