@@ -1203,9 +1203,16 @@ async function getKey(provider, say) {
       }
     }
     // The key is shown once: read it from the page, or copy it.
-    for (let i = 0; i < 20; i++) {
+    // Groq (and others) verify first: the Confirm button only comes after a while.
+    // Wait for it, click it, then read the key. Up to about two minutes.
+    for (let i = 0; i < 80; i++) {
       const found = await keyOnPage(page, site.key)
       if (found) return found
+      const confirm = page.getByRole('button', { name: /^\s*(confirm|verify|continue|done)\s*$/i }).filter({ visible: true })
+      if (await confirm.count()) {
+        await confirm.last().click().catch(() => {})
+        await page.waitForTimeout(2000)
+      }
       const copy = page.locator('[role="dialog"] button, .cdk-overlay-container button').filter({ hasText: /copy/i }).filter({ visible: true })
       const copyIcon = page.locator('[role="dialog"] [aria-label*="Copy" i], .cdk-overlay-container [aria-label*="Copy" i]').filter({ visible: true })
       const btn = (await copy.count()) ? copy : copyIcon
