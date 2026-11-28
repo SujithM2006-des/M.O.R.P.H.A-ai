@@ -1735,6 +1735,14 @@ export default function CustomLayout() {
   useEffect(() => {
     if (!chat && answering && lastTurn && lastText && !dismissed.current.has(lastTurn.id) && isLongForm(lastText)) setChat(true)
   }, [chat, answering, lastTurn, lastText])
+  // Many questions in one conversation: the chat view takes over, once, when the
+  // count reaches 3 (the orb view can still be opened again from there).
+  const askedCount = useJarvis().turns.filter((t) => t.role === 'user').length
+  const askedBefore = useRef(askedCount)
+  useEffect(() => {
+    if (askedBefore.current < 3 && askedCount >= 3) setChat(true)
+    askedBefore.current = askedCount
+  }, [askedCount])
   const closeChat = () => {
     if (lastTurn) dismissed.current.add(lastTurn.id)
     setChat(false)
