@@ -114,7 +114,12 @@ async function runKeyJobs(providers) {
       continue
     }
     try {
-      const key = await autoSetupKey(p, (note) => (job.note = note))
+      // A sign-in whose window was closed used to hang forever, which left the
+      // job "running" and blocked every later sign-in. Four minutes at most.
+      const key = await Promise.race([
+        autoSetupKey(p, (note) => (job.note = note)),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('the sign-in took too long - close the window and try again')), 4 * 60_000)),
+      ])
       job.note = 'Checking the key…'
       const r = await KEY_CHECKS[p](key)
       if (!r.ok) throw new Error(`the key didn't work (HTTP ${r.status})`)
@@ -2510,9 +2515,6 @@ setInterval(async () => {
  * two, over the 8,000 a minute; without them it fits.
  */
 const LIGHT_SERVERS = ['jarvis_assistant', 'jarvis_news']
-/** The on-PC servers the free AIs get: display, PC control, assistant, news. */
-const FREE_SERVERS = ['jarvis', 'jarvis_pc', 'jarvis_assistant', 'jarvis_news']
-
 /** The session's options for the brain in use. */
 function withBrain(o) {
   const id = currentBrain()
@@ -2569,12 +2571,6 @@ function withBrain(o) {
     viaProxy.maxTurns = 8
     viaProxy.mcpServers = Object.fromEntries(Object.entries(o.mcpServers).filter(([k]) => LIGHT_SERVERS.includes(k)))
     viaProxy.systemPrompt = identityPrompt() + LIGHT_PROMPT + memoryPrompt()
-  }
-  // Gemini and OpenRouter: a full question sent every tool server the app has
-  // (about 41,000 tokens), which the free plans refuse. Only the on-PC servers go
-  // to them; the account connectors and the rest stay on Claude.
-  if (id === 'gemini' || id === 'openrouter') {
-    viaProxy.mcpServers = Object.fromEntries(Object.entries(o.mcpServers).filter(([k]) => FREE_SERVERS.includes(k)))
   }
   return viaProxy
 }
