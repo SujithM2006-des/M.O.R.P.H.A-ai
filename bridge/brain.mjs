@@ -338,7 +338,9 @@ export function currentBrain() {
   // so voice commands keep working offline. The pick applies again as soon
   // as the internet is back.
   if (!state.online) return state.model ? 'local' : null
-  if (choice !== 'auto') return choice
+  // The picked model answers while it can. At its limit, or not available, the
+  // next best connected model answers instead (the user is told which).
+  if (choice !== 'auto' && !unavailable(choice) && !isExhausted(choice)) return choice
   return ORDER.find((id) => !unavailable(id) && !isExhausted(id)) ?? ORDER.find((id) => !unavailable(id)) ?? null
 }
 
@@ -356,6 +358,8 @@ export function whyNot() {
   // Offline the local model answers whatever is picked (see currentBrain).
   if (!state.online) return state.model ? '' : "The internet is down and there's no local model installed on this PC, so I can't think until it's back."
   if (id === 'auto') return ''
+  // Another connected model answers in its place: nothing to explain.
+  if (currentBrain()) return ''
   const label = PROVIDERS[id]?.label ?? id
   const why = unavailable(id)
   const tail = ' Pick another model beside the text box, or Auto to let me switch by myself.'
