@@ -134,6 +134,8 @@ async function runKeyJobs(providers) {
     }
   }
   if (changed) await startProxy({ force: true }).catch(() => {})
+  // A key was saved: every open window reloads, so the new AI shows up at once.
+  if (changed) broadcast({ type: 'reload' })
   keyJobs.running = false
 }
 

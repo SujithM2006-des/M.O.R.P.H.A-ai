@@ -307,6 +307,10 @@ function dispatch(ws: WebSocket) {
       // A `ui` frame with no args is normal — reset and clear take none — so an
       // absent args object is an empty one, not a reason to drop the command.
       onUi?.(msg.op, (msg.args ?? {}) as Record<string, unknown>)
+    } else if ((msg.type as string) === 'reload') {
+      // A sign-in saved a key: reload so the new AI is in use straight away.
+      // The key stays for this tab (sessionStorage), so nothing is asked again.
+      window.location.reload()
     } else if ((msg.type as string) === 'wake') {
       onRemoteWake?.()
     } else if ((msg.type as string) === 'mic') {
