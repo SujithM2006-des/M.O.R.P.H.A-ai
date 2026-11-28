@@ -1193,8 +1193,10 @@ async function getKey(provider, say) {
       await page.waitForTimeout(500)
     }
     // The dialog's confirm button (Gemini may also ask which project: a new one is fine).
-    for (const name of [/create api key in new project/i, /^\s*(create( key| api key)?|submit|save)\s*$/i]) {
-      const btn = page.locator('[role="dialog"] button, [role="dialog"] [role="button"], .cdk-overlay-container button, form button').filter({ hasText: name }).filter({ visible: true })
+    // Groq's dialog is not a role="dialog" box, so fall back to any visible button.
+    for (const name of [/create api key in new project/i, /^\s*submit\s*$/i, /^\s*(create( key| api key)?|save)\s*$/i]) {
+      let btn = page.locator('[role="dialog"] button, [role="dialog"] [role="button"], .cdk-overlay-container button, form button').filter({ hasText: name }).filter({ visible: true })
+      if (!(await btn.count())) btn = page.getByRole('button', { name }).filter({ visible: true })
       if (await btn.count()) {
         await btn.last().click().catch(() => {})
         await page.waitForTimeout(2500)
